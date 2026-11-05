@@ -31,13 +31,15 @@ type Calendar struct {
 }
 
 type Item struct {
-	UID         string `json:"uid"`
-	Summary     string `json:"summary"`
-	Status      string `json:"status"`
-	Description string `json:"description,omitempty"`
-	Due         string `json:"due,omitempty"`
-	Completed   string `json:"completed,omitempty"`
-	Modified    string `json:"modified,omitempty"`
+	UID         string  `json:"uid"`
+	Summary     string  `json:"summary"`
+	Status      string  `json:"status"`
+	Description string  `json:"description,omitempty"`
+	Due         string  `json:"due,omitempty"`
+	Completed   string  `json:"completed,omitempty"`
+	Modified    string  `json:"modified,omitempty"`
+	Priority    *int    `json:"priority,omitempty"`
+	URL         *string `json:"url,omitempty"`
 }
 
 // ItemPatch describes the writable subset of an existing reminder. A nil
@@ -49,6 +51,8 @@ type ItemPatch struct {
 	Status      string
 	Description *string
 	Due         *string
+	Priority    *int
+	URL         *string
 }
 
 type List struct {

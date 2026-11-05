@@ -47,10 +47,12 @@ type ItemsOutput struct {
 }
 
 type CreateInput struct {
-	ListID      string `json:"list_id" jsonschema:"Exact allowlisted EventKit reminder list identifier."`
-	Summary     string `json:"summary" jsonschema:"Reminder title."`
-	Description string `json:"description,omitempty" jsonschema:"Optional plain-text notes."`
-	Due         string `json:"due,omitempty" jsonschema:"Optional RFC3339 due date and time."`
+	ListID      string  `json:"list_id" jsonschema:"Exact allowlisted EventKit reminder list identifier."`
+	Summary     string  `json:"summary" jsonschema:"Reminder title."`
+	Description string  `json:"description,omitempty" jsonschema:"Optional plain-text notes."`
+	Due         string  `json:"due,omitempty" jsonschema:"Optional RFC3339 due date and time."`
+	Priority    *int    `json:"priority,omitempty" jsonschema:"Optional EventKit priority from 0 (none) to 9 (lowest)."`
+	URL         *string `json:"url,omitempty" jsonschema:"Optional source URL."`
 }
 
 type UpdateInput struct {
@@ -60,6 +62,8 @@ type UpdateInput struct {
 	Description *string `json:"description,omitempty" jsonschema:"Optional plain-text notes; omit to preserve, or send an empty string to clear."`
 	Due         *string `json:"due,omitempty" jsonschema:"Optional RFC3339 due date/time; omit to preserve, or send an empty string to clear."`
 	Status      string  `json:"status" jsonschema:"needs_action or completed."`
+	Priority    *int    `json:"priority,omitempty" jsonschema:"EventKit priority 0 to 9; omit to preserve."`
+	URL         *string `json:"url,omitempty" jsonschema:"Source URL; omit to preserve or send an empty string to clear."`
 }
 
 type StatusInput struct {
@@ -138,7 +142,7 @@ func (s *Server) items(ctx context.Context, _ *mcp.CallToolRequest, input ListIn
 
 func (s *Server) create(ctx context.Context, _ *mcp.CallToolRequest, input CreateInput) (*mcp.CallToolResult, ItemOutput, error) {
 	item, err := s.store.Create(ctx, input.ListID, model.Item{
-		Summary: strings.TrimSpace(input.Summary), Description: input.Description, Due: input.Due, Status: "needs_action",
+		Summary: strings.TrimSpace(input.Summary), Description: input.Description, Due: input.Due, Status: "needs_action", Priority: input.Priority, URL: input.URL,
 	})
 	if err != nil {
 		return nil, ItemOutput{}, err
@@ -156,6 +160,7 @@ func (s *Server) update(ctx context.Context, _ *mcp.CallToolRequest, input Updat
 		item, err = patchStore.UpdatePatch(ctx, input.ListID, model.ItemPatch{
 			UID: input.UID, Summary: strings.TrimSpace(input.Summary),
 			Status: input.Status, Description: input.Description, Due: input.Due,
+			Priority: input.Priority, URL: input.URL,
 		})
 	} else {
 		if input.Description == nil || input.Due == nil {
@@ -163,6 +168,7 @@ func (s *Server) update(ctx context.Context, _ *mcp.CallToolRequest, input Updat
 		}
 		item, err = s.store.Update(ctx, input.ListID, model.Item{
 			UID: input.UID, Summary: strings.TrimSpace(input.Summary), Description: *input.Description, Due: *input.Due, Status: input.Status,
+			Priority: input.Priority, URL: input.URL,
 		})
 	}
 	if err != nil {

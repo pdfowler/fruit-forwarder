@@ -355,6 +355,12 @@ func (s *Store) UpdatePatch(ctx context.Context, listID string, patch model.Item
 	if patch.Due != nil {
 		current.Due = *patch.Due
 	}
+	if patch.Priority != nil {
+		current.Priority = patch.Priority
+	}
+	if patch.URL != nil {
+		current.URL = patch.URL
+	}
 	return s.Update(ctx, listID, *current)
 }
 
@@ -416,6 +422,12 @@ func validateList(list model.List) error {
 }
 
 func validateItem(item model.Item, requireUID, requireSummary bool) error {
+	if item.Priority != nil && (*item.Priority < 0 || *item.Priority > 9) {
+		return errors.New("priority must be between 0 and 9")
+	}
+	if item.URL != nil && len(*item.URL) > maxFieldLength {
+		return errors.New("url is too long")
+	}
 	if len(item.UID) > maxFieldLength || (requireUID && strings.TrimSpace(item.UID) == "") {
 		if requireUID {
 			return errors.New("reminder uid is empty or too long")
