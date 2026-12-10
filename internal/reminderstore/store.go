@@ -388,6 +388,9 @@ func (s *Store) checkWrite(listID string, item model.Item, requireUID bool) erro
 	if err := validateItem(item, requireUID, true); err != nil {
 		return err
 	}
+	if len(item.Summary) > maxSummaryLength {
+		return errors.New("summary is too long")
+	}
 	return nil
 }
 
@@ -437,7 +440,9 @@ func validateItem(item model.Item, requireUID, requireSummary bool) error {
 	if requireSummary && strings.TrimSpace(item.Summary) == "" {
 		return errors.New("summary is required")
 	}
-	if len(item.Summary) > maxSummaryLength {
+	// Existing EventKit items can exceed the creation limit. Keep a larger read
+	// bound without rewriting or dropping the original title.
+	if len(item.Summary) > maxFieldLength {
 		return errors.New("summary is too long")
 	}
 	if item.Status != "" && item.Status != "needs_action" && item.Status != "completed" {

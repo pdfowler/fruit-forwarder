@@ -31,3 +31,7 @@ Priority and URL are additive snapshot fields. Older Home Assistant versions
 ignore these fields; they do not clear them when sending a normal reminder
 update. Deploy the Go bridge and native EventKit helper together: older helper
 versions do not implement these fields and must not be used for metadata writes.
+
+Existing reminder titles up to 4096 bytes can be read and returned after
+completion or reopening. Create and update requests retain the 256-byte title
+limit.
