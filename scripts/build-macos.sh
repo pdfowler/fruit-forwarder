@@ -37,7 +37,7 @@ for component in (candidate, candidate / "bin"):
 PY
 
 mkdir -p "${output_dir}/bin"
-go build -trimpath -ldflags "-X main.version=${version}" \
+go build -trimpath -ldflags "-X main.version=${version} -linkmode=external -extldflags '-Wl,-sectcreate,__TEXT,__info_plist,${repo_dir}/deployment/Info.plist'" \
   -o "${output_dir}/bin/${bridge_name}" \
   "${repo_dir}/cmd/icloud-reminders-bridge"
 
@@ -49,6 +49,10 @@ codesign "${codesign_options[@]}" \
   --identifier com.pdfowler.fruitforwarder \
   "${output_dir}/bin/${bridge_name}"
 codesign --verify --strict "${output_dir}/bin/${bridge_name}"
+
+# The responsible executable must carry the user-facing privacy prompt name.
+codesign -dvv "${output_dir}/bin/${bridge_name}" 2>&1 | grep -Eq 'Info\.plist entries=[1-9]'
+test "$(plutil -extract CFBundleDisplayName raw -o - "${repo_dir}/deployment/Info.plist")" = "Fruit Forwarder"
 
 swiftc -O -parse-as-library "${repo_dir}/eventkit-helper/main.swift" \
   -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist \

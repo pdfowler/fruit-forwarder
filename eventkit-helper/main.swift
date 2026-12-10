@@ -15,9 +15,11 @@ private struct WireItem: Codable {
     var due: String = ""
     var completed: String = ""
     var modified: String = ""
+    var priority: Int? = nil
+    var url: String? = nil
 
     enum CodingKeys: String, CodingKey {
-        case uid, summary, status, description, due, completed, modified
+        case uid, summary, status, description, due, completed, modified, priority, url
     }
 
     init(
@@ -27,7 +29,9 @@ private struct WireItem: Codable {
         description: String = "",
         due: String = "",
         completed: String = "",
-        modified: String = ""
+        modified: String = "",
+        priority: Int? = nil,
+        url: String? = nil
     ) {
         self.uid = uid
         self.summary = summary
@@ -36,6 +40,8 @@ private struct WireItem: Codable {
         self.due = due
         self.completed = completed
         self.modified = modified
+        self.priority = priority
+        self.url = url
     }
 
     init(from decoder: Decoder) throws {
@@ -47,6 +53,8 @@ private struct WireItem: Codable {
         due = try values.decodeIfPresent(String.self, forKey: .due) ?? ""
         completed = try values.decodeIfPresent(String.self, forKey: .completed) ?? ""
         modified = try values.decodeIfPresent(String.self, forKey: .modified) ?? ""
+        priority = try values.decodeIfPresent(Int.self, forKey: .priority)
+        url = try values.decodeIfPresent(String.self, forKey: .url)
     }
 }
 
@@ -310,6 +318,7 @@ private final class EventKitService {
         reminder.title = item.summary
         reminder.notes = item.description.isEmpty ? nil : item.description
         reminder.dueDateComponents = try dueComponents(item.due)
+        try applyMetadata(item, to: reminder)
         reminder.isCompleted = item.status == "completed"
         try store.save(reminder, commit: true)
         return wireItem(reminder)
@@ -323,6 +332,7 @@ private final class EventKitService {
         reminder.title = item.summary
         reminder.notes = item.description.isEmpty ? nil : item.description
         reminder.dueDateComponents = try dueComponents(item.due)
+        try applyMetadata(item, to: reminder)
         reminder.isCompleted = item.status == "completed"
         try store.save(reminder, commit: true)
         return wireItem(reminder)
@@ -366,6 +376,21 @@ private final class EventKitService {
         }
     }
 
+    private func applyMetadata(_ item: WireItem, to reminder: EKReminder) throws {
+        if let priority = item.priority {
+            guard (0...9).contains(priority) else { throw HelperError.invalidRequest("priority must be between 0 and 9") }
+            reminder.priority = priority
+        }
+        if let url = item.url {
+            if url.isEmpty {
+                reminder.url = nil
+            } else {
+                guard let value = URL(string: url), value.scheme != nil else { throw HelperError.invalidRequest("url must be absolute") }
+                reminder.url = value
+            }
+        }
+    }
+
     private func wireItem(_ reminder: EKReminder) -> WireItem {
         WireItem(
             uid: reminder.calendarItemIdentifier,
@@ -374,7 +399,9 @@ private final class EventKitService {
             description: reminder.notes ?? "",
             due: wireDue(reminder.dueDateComponents),
             completed: wireDate(reminder.completionDate),
-            modified: wireDate(reminder.lastModifiedDate)
+            modified: wireDate(reminder.lastModifiedDate),
+            priority: reminder.priority,
+            url: reminder.url?.absoluteString ?? ""
         )
     }
 

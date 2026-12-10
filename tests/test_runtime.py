@@ -33,6 +33,28 @@ def runtime(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_snapshot_preserves_optional_reminder_metadata(tmp_path):
+    bridge = runtime(tmp_path)
+    payload = snapshot()
+    item = payload["lists"][0]["items"][0]
+    item.update(priority=0, url="https://example.com/task")
+    await bridge.async_process_snapshot(payload)
+    saved = bridge.lists["allowed"]["items"][0]
+    assert saved["priority"] == 0
+    assert saved["url"] == "https://example.com/task"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("priority", [-1, 10, True, "1"])
+async def test_snapshot_rejects_invalid_priority(tmp_path, priority):
+    bridge = runtime(tmp_path)
+    payload = snapshot()
+    payload["lists"][0]["items"][0]["priority"] = priority
+    with pytest.raises(ProtocolError, match="priority"):
+        await bridge.async_process_snapshot(payload)
+
+
+@pytest.mark.asyncio
 async def test_command_survives_restart_and_is_acknowledged(tmp_path):
     bridge = runtime(tmp_path)
     await bridge.async_process_snapshot(snapshot())

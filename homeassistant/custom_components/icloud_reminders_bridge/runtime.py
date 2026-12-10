@@ -486,7 +486,7 @@ def _validate_item(value: Any) -> dict[str, Any]:
     if status not in {"needs_action", "completed"}:
         raise ProtocolError("Reminder status must be needs_action or completed")
     result: dict[str, Any] = {"uid": uid, "summary": summary, "status": status}
-    for field in ("description", "due", "completed", "modified"):
+    for field in ("description", "due", "completed", "modified", "url"):
         field_value = value.get(field)
         if field_value is not None and not isinstance(field_value, str):
             raise ProtocolError(f"Reminder {field} must be a string or null")
@@ -494,4 +494,9 @@ def _validate_item(value: Any) -> dict[str, Any]:
             if len(field_value) > MAX_STRING_LENGTH:
                 raise ProtocolError(f"Reminder {field} exceeds the supported size")
             result[field] = field_value
+    priority = value.get("priority")
+    if priority is not None:
+        if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 9:
+            raise ProtocolError("Reminder priority must be an integer from 0 to 9")
+        result["priority"] = priority
     return result

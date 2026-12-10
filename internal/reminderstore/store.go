@@ -355,6 +355,12 @@ func (s *Store) UpdatePatch(ctx context.Context, listID string, patch model.Item
 	if patch.Due != nil {
 		current.Due = *patch.Due
 	}
+	if patch.Priority != nil {
+		current.Priority = patch.Priority
+	}
+	if patch.URL != nil {
+		current.URL = patch.URL
+	}
 	return s.Update(ctx, listID, *current)
 }
 
@@ -381,6 +387,9 @@ func (s *Store) checkWrite(listID string, item model.Item, requireUID bool) erro
 	}
 	if err := validateItem(item, requireUID, true); err != nil {
 		return err
+	}
+	if len(item.Summary) > maxSummaryLength {
+		return errors.New("summary is too long")
 	}
 	return nil
 }
@@ -416,6 +425,12 @@ func validateList(list model.List) error {
 }
 
 func validateItem(item model.Item, requireUID, requireSummary bool) error {
+	if item.Priority != nil && (*item.Priority < 0 || *item.Priority > 9) {
+		return errors.New("priority must be between 0 and 9")
+	}
+	if item.URL != nil && len(*item.URL) > maxFieldLength {
+		return errors.New("url is too long")
+	}
 	if len(item.UID) > maxFieldLength || (requireUID && strings.TrimSpace(item.UID) == "") {
 		if requireUID {
 			return errors.New("reminder uid is empty or too long")
@@ -425,7 +440,9 @@ func validateItem(item model.Item, requireUID, requireSummary bool) error {
 	if requireSummary && strings.TrimSpace(item.Summary) == "" {
 		return errors.New("summary is required")
 	}
-	if len(item.Summary) > maxSummaryLength {
+	// Existing EventKit items can exceed the creation limit. Keep a larger read
+	// bound without rewriting or dropping the original title.
+	if len(item.Summary) > maxFieldLength {
 		return errors.New("summary is too long")
 	}
 	if item.Status != "" && item.Status != "needs_action" && item.Status != "completed" {

@@ -203,7 +203,7 @@ func TestWriteRejectsOversizedFields(t *testing.T) {
 func TestSnapshotRejectsOversizedHelperFields(t *testing.T) {
 	runner := &fakeRunner{snapshot: []model.List{{
 		ID: "allowed", Name: "Example List",
-		Items: []model.Item{{UID: "item", Summary: strings.Repeat("x", 257), Status: "needs_action"}},
+		Items: []model.Item{{UID: "item", Summary: strings.Repeat("x", maxFieldLength+1), Status: "needs_action"}},
 	}}}
 	if _, err := NewWithRunner(testConfig(), runner).Snapshot(context.Background()); err == nil {
 		t.Fatal("oversized helper reminder field was accepted")
@@ -220,5 +220,30 @@ func TestSetCompletedUsesScopedAction(t *testing.T) {
 	last := runner.requests[len(runner.requests)-1]
 	if last.Action != "complete" || last.ListID != "allowed" || last.Item.UID != "item" {
 		t.Fatalf("unexpected request: %#v", last)
+	}
+}
+
+func TestExistingLongTitleDoesNotBreakSnapshotOrCompletion(t *testing.T) {
+	t.Parallel()
+	title := strings.Repeat("a", maxSummaryLength+1)
+	item := model.Item{UID: "long-title", Summary: title, Status: "needs_action"}
+	runner := &fakeRunner{snapshot: []model.List{{
+		ID: "allowed", Name: "Example List", Items: []model.Item{item},
+	}}, item: &model.Item{UID: item.UID, Summary: title, Status: "completed"}}
+	store := NewWithRunner(testConfig(), runner)
+	lists, err := store.Snapshot(context.Background())
+	if err != nil || len(lists) != 1 || len(lists[0].Items) != 1 || lists[0].Items[0].Summary != title {
+		t.Fatalf("existing long title was not readable: %v", err)
+	}
+	completed, err := store.SetCompleted(context.Background(), "allowed", item.UID, true)
+	if err != nil || completed.Status != "completed" || completed.Summary != title {
+		t.Fatalf("completion could not be confirmed: %v", err)
+	}
+	before := len(runner.requests)
+	if _, err = store.Create(context.Background(), "allowed", item); err == nil || !strings.Contains(err.Error(), "summary is too long") {
+		t.Fatalf("create accepted an oversized title: %v", err)
+	}
+	if len(runner.requests) != before {
+		t.Fatal("invalid create reached EventKit")
 	}
 }

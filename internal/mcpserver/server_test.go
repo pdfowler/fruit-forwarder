@@ -83,7 +83,23 @@ func (s *protocolStore) UpdatePatch(_ context.Context, _ string, patch model.Ite
 	if patch.Due != nil {
 		item.Due = *patch.Due
 	}
+	item.Priority = patch.Priority
+	item.URL = patch.URL
 	return &item, nil
+}
+
+func TestMetadataPassesThroughMCP(t *testing.T) {
+	store := &protocolStore{}
+	server := &Server{store: store}
+	priority, url := 0, "https://example.com/task"
+	_, created, err := server.create(context.Background(), nil, CreateInput{ListID: "allowed", Summary: "Task", Priority: &priority, URL: &url})
+	if err != nil || created.Item.Priority == nil || *created.Item.Priority != 0 || created.Item.URL == nil || *created.Item.URL != url {
+		t.Fatalf("create lost metadata: %#v, %v", created, err)
+	}
+	_, updated, err := server.update(context.Background(), nil, UpdateInput{ListID: "allowed", UID: "item", Summary: "Task", Status: "needs_action", Priority: &priority, URL: &url})
+	if err != nil || updated.Item.Priority == nil || *updated.Item.Priority != 0 || updated.Item.URL == nil || *updated.Item.URL != url {
+		t.Fatalf("update lost metadata: %#v, %v", updated, err)
+	}
 }
 func (s *protocolStore) SetCompleted(_ context.Context, _ string, uid string, completed bool) (*model.Item, error) {
 	s.writes.Add(1)
